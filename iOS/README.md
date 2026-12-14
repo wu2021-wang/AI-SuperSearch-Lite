@@ -1,19 +1,17 @@
-# iOS App
+# iOS Prototype
 
-The native iOS client will be implemented with SwiftUI.
+## Implemented source
+`Sources/SuperSearchLiteApp.swift` contains an initial SwiftUI app prototype with:
+- Parallel public-source queries to Wikipedia and Crossref.
+- Search result display with source links.
+- Local saved records using UserDefaults.
+- CSV export through the iOS share sheet.
 
-## Initial structure
-- App entry and navigation shell
-- Team/query selection
-- Search and collection task view
-- Results and source-audit view
-- Local saved collections
-- CSV / JSON / XLSX export
+## Build status
+This repository currently contains Swift source files, not a complete generated Xcode project. The app has not yet been compiled, signed, or tested on a physical iPhone. Create an iOS App project in Xcode, add the source file, set the deployment target to iOS 16 or later, then build and test.
 
-## Constraints
-- Use URLSession for network requests and WKWebView only when a public page requires browser rendering.
-- Keep provider-specific code behind adapters.
-- iOS background execution is system-controlled; do not promise continuous collection while the app is suspended.
-- Do not embed private API keys in the app bundle.
-
-The first commit establishes the implementation plan. Native build and signing require Xcode on macOS or a compatible build service.
+## Known limitations
+- Provider errors are not yet surfaced with per-provider diagnostics in the native client.
+- No NBA schedule, game-log, or injury collection is implemented in the native app.
+- No cross-device synchronization.
+- iOS background execution is controlled by the operating system.
