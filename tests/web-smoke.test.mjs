@@ -68,3 +68,12 @@ test("NBA injury rows inherit parent team identity and exclude unassigned record
   assert.match(js, /球队身份缺失/);
   assert.match(js, /仅导出匹配记录/);
 });
+
+test("manual NBA matchup input splits Chinese team aliases and scopes injuries", () => {
+  assert.match(js, /function splitManualTeamInput/);
+  assert.match(js, /猛龙/);
+  assert.match(js, /黄蜂/);
+  assert.match(js, /resolveManualNbaTeam\(token\)/);
+  assert.match(js, /nbaState\.selectedAbbreviations = \[\.\.\.selectedAbbreviations\]/);
+  assert.match(html, /猛龙VS黄蜂/);
+});
