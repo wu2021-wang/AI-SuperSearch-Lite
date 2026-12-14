@@ -686,13 +686,13 @@
         });
         if (matched) return await collectTeam(matched);
         addAudit("自定义球队匹配", url, team.name, "未匹配：当前免费 ESPN NBA 数据源仅支持已识别的 NBA 球队；非 NBA 球队没有可核验的对应数据源。");
-        return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"未匹配到可核验球队身份；未生成虚构比赛数据。"}};
+        return {rows:[],completeness:{team:team.name,expectedRecords:15 * GAME_STAT_FIELDS.length,collectedRecords:0,missingRecords:15 * GAME_STAT_FIELDS.length,coverage:"0.0%",note:"未匹配到可核验球队身份；未生成虚构比赛数据。"}};
       }
       try { return await collectTeam(team); }
       catch (error) {
         addAudit("ESPN 球队赛程", nbaUrl("/teams/" + encodeURIComponent(team.id || team.abbreviation) + "/schedule"),
           team.name, "失败：" + error.message);
-        return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"球队数据源请求失败，未视为采集成功：" + error.message}};
+        return {rows:[],completeness:{team:team.name,expectedRecords:15 * GAME_STAT_FIELDS.length,collectedRecords:0,missingRecords:15 * GAME_STAT_FIELDS.length,coverage:"0.0%",note:"球队数据源请求失败，未视为采集成功：" + error.message}};
       }
     });
     for (const result of results) {
