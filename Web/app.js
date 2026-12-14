@@ -715,6 +715,18 @@
     button.disabled = false;
   }
 
+  // Read-only, bounded snapshot for the optional NBA AI analyst.
+  window.getNbaAiSnapshot = function () {
+    return {
+      collectedAt: new Date().toISOString(),
+      games: nbaState.games.slice(0, 60),
+      injuries: nbaState.injuries.slice(0, 80),
+      completeness: nbaState.completeness,
+      audit: nbaState.audit.slice(0, 100),
+      selectedTeams: nbaState.completeness.map((row) => row.team)
+    };
+  };
+
   searchButton.addEventListener("click", runSearch);
   queryInput.addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
   resultsNode.addEventListener("click", (event) => {
