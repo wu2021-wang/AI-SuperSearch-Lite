@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>AI SuperSearch Lite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-mark">S</span><span>AI SuperSearch Lite</span></div><span class="tag">FREE-FIRST</span></header>
+  <main class="layout">
+    <section class="intro"><p class="eyebrow">SEARCH · COLLECT · VERIFY · EXPORT</p><h1>把公开信息整理成<br><em>可核验的数据</em></h1><p class="sub">多来源搜索与结构化采集。每条结果保留来源、时间和核验状态。</p></section>
+    <section class="panel"><label for="query">搜索主题或关键词</label><div class="search-row"><input id="query" type="search" placeholder="例如：NBA 球队最近15场比赛数据"><button id="searchButton" type="button">开始搜索</button></div><p id="status" class="status" aria-live="polite">第一阶段界面已就绪。搜索服务接入后即可执行真实查询。</p></section>
+    <section class="panel"><div class="section-head"><div><p class="eyebrow">COLLECTION TEMPLATE</p><h2>NBA 数据采集</h2></div><span class="tag">北京时间</span></div><p class="muted">筛选未来24小时内有比赛的球队，并支持手动输入其他球队。</p><div class="template-grid"><div><strong>15场</strong><span>最近已完成比赛</span></div><div><strong>伤病</strong><span>独立采集与更新时间</span></div><div><strong>4张表</strong><span>比赛、伤病、来源、完整性</span></div></div><label for="team">手动输入球队（可选）</label><input id="team" type="text" placeholder="输入球队名称"></section>
+    <section class="panel"><div class="section-head"><div><p class="eyebrow">DATA QUALITY</p><h2>采集规则</h2></div></div><ul class="rules"><li>缺失数据标记为 Unknown，不猜测、不补造。</li><li>每条数据保留来源 URL 与采集时间。</li><li>来源冲突并列展示，不静默覆盖。</li><li>来源不可用时显示失败状态和最后成功更新时间。</li></ul></section>
+    <footer>Phase 1 prototype · Search provider integration pending</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
