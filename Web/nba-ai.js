@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  // NBA-only analysis client; reads the current collector snapshot and sends no API secret.
   const $ = (id) => document.getElementById(id);
   const URL_KEY = "ai-supersearch-lite.nba-worker-url.v1";
   const workerInput = $("aiWorkerUrl");
