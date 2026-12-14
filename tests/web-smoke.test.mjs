@@ -44,7 +44,7 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /function isCompletedGame/, "Completed game detection must handle ESPN status variants");
   assert.match(js, /function eventList/, "Schedule parsing must validate supported ESPN event containers");
   assert.match(js, /球队赛程接口未返回可识别的已完成比赛/, "An empty schedule must be audited as a source failure");
-  assert.match(js, /const expected = 15 \* 6/, "Completeness must measure against the 15-game target");
+  assert.match(js, /const expected = 15 \* GAME_STAT_FIELDS\.length/, "Completeness must measure all required and extended stats across 15 games");
   assert.match(js, /采集未通过：比赛记录为 0 条/, "Zero game rows must never be reported as a successful collection");
   assert.match(js, /\/summary\?event=/);
   assert.match(js, /\/injuries/);
@@ -97,4 +97,15 @@ test("NBA results expose detailed source audit rows and failure reasons on scree
   assert.match(js, /数据来源审计（' \+ nbaState\.audit\.length/);
   assert.match(js, /核验状态\/失败原因/);
   assert.match(js, /const audit = nbaState\.audit\.map/);
+});
+
+test("NBA recent-game collection includes expanded team boxscore statistics", () => {
+  for (const field of ["offensiveRebounds","defensiveRebounds","steals","blocks","turnovers","fouls","freeThrowPct"]) {
+    assert.match(js, new RegExp(field), "Missing extended stat: " + field);
+  }
+  assert.match(js, /GAME_STAT_FIELDS/);
+  assert.match(js, /最近15场比赛及扩展统计/);
+  assert.match(js, /进攻篮板/);
+  assert.match(js, /防守篮板/);
+  assert.match(js, /罚球命中率/);
 });
