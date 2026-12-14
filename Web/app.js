@@ -233,11 +233,19 @@
     return String(input || "").split(/\s*(?:\bvs\.?\b|\bv\.?\b|对阵|迎战|[@、,，;；])\s*/i)
       .map((part) => part.trim()).filter(Boolean);
   }
+  const NBA_ESPN_IDS = {
+    ATL:"1",BOS:"2",NOP:"3",CHI:"4",CLE:"5",DAL:"6",DEN:"7",DET:"8",GSW:"9",
+    HOU:"10",IND:"11",LAC:"12",LAL:"13",MIA:"14",MIL:"15",MIN:"16",BKN:"17",
+    NYK:"18",ORL:"19",PHI:"20",PHX:"21",POR:"22",SAC:"23",SAS:"24",OKC:"25",
+    UTA:"26",WAS:"27",TOR:"28",MEM:"29",CHA:"30"
+  };
   function resolveManualNbaTeam(token) {
     const key = manualTeamKey(token);
     for (const [abbreviation, aliases] of Object.entries(NBA_MANUAL_ALIASES)) {
       if ([abbreviation, ...aliases].some((alias) => manualTeamKey(alias) === key)) {
-        return nbaState.teams.find((team) => team.abbreviation === abbreviation) || null;
+        return nbaState.teams.find((team) => team.abbreviation === abbreviation) ||
+          {abbreviation, id:NBA_ESPN_IDS[abbreviation], name:aliases.find((alias) =>
+            /^[A-Za-z]/.test(alias)) || abbreviation, games:[]};
       }
     }
     const normalized = normalizedTeamKey(token);
@@ -603,6 +611,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
   async function runNbaCollection() {
+    nbaState.games = []; nbaState.injuries = []; nbaState.completeness = []; nbaState.audit = [];
     const selected = [...$("#nbaTeams").selectedOptions].map((option) => option.value).filter(Boolean);
     const manualInput = $("#customTeam").value.trim();
     const teams = selected.map((abbr) => nbaState.teams.find((team) => team.abbreviation === abbr)).filter(Boolean);
