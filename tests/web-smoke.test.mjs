@@ -77,3 +77,18 @@ test("manual NBA matchup input splits Chinese team aliases and scopes injuries",
   assert.match(js, /nbaState\.selectedAbbreviations = \[\.\.\.selectedAbbreviations\]/);
   assert.match(html, /猛龙VS黄蜂/);
 });
+
+test("manual NBA teams remain eligible for injury matching without a schedule refresh", () => {
+  assert.match(js, /id:NBA_ESPN_IDS\[abbr\] \|\| ""/);
+  assert.match(js, /name:\(NBA_MANUAL_ALIASES\[abbr\] \|\| \[\]\)\.find/);
+});
+
+test("manual-team recognition audit is not erased before collection starts", () => {
+  const start = js.indexOf("async function runNbaCollection()");
+  const end = js.indexOf("searchButton.addEventListener", start);
+  const body = js.slice(start, end);
+  const status = body.indexOf("正在采集 ");
+  assert.ok(status >= 0);
+  assert.equal(body.indexOf("nbaState.audit = []", status), -1,
+    "Do not clear the audit after manual team recognition has been recorded");
+});
