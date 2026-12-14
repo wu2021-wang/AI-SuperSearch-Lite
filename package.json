@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Free-first public information search and collection prototype",
   "scripts": {
-    "check": "node --check Web/app.js"
+    "check": "node --check Web/app.js",
+    "test": "npm run check && node --test tests/*.test.mjs"
   }
 }
