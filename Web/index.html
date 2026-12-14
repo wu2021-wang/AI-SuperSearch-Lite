@@ -44,35 +44,10 @@
       <a class="text-link" href="../Docs/NBA-DATA-TEMPLATE.md">查看 NBA 数据字段与核验规则 →</a>
     </section>
 
-    <section class="panel ai-panel">
-      <div class="section-head"><div><p class="eyebrow">NBA AI ANALYST · GROQ</p><h2>篮球 AI 分析</h2></div><span class="tag">免费模型</span></div>
-      <p class="muted">AI 直接读取本页已采集的 NBA 近期比赛、伤病、完整性和来源审计数据。先刷新赛程并采集球队，再运行分析；没有采集到的数据不会由 AI 补造。</p>
-      <label for="aiWorkerUrl">独立 AI Worker 地址（部署后填写一次）</label>
-      <input id="aiWorkerUrl" type="url" placeholder="https://你的-worker.你的账号.workers.dev">
-      <div class="ai-controls">
-        <div><label for="aiMode">篮球分析任务</label><select id="aiMode">
-          <option value="recent">近期状态与球队特征分析</option>
-          <option value="matchup">两队对位与比赛节奏分析</option>
-          <option value="injury">伤病与轮换影响分析</option>
-          <option value="audit">数据质量与证据审计</option>
-          <option value="pregame">赛前综合分析（不读取盘口）</option>
-        </select></div>
-        <div><label for="aiFocus">重点关注</label><select id="aiFocus">
-          <option value="balanced">综合判断</option><option value="offense">进攻效率与投篮</option>
-          <option value="defense">防守与篮板</option><option value="pace">比赛节奏与失误</option>
-          <option value="rotation">伤病、首发与轮换</option>
-        </select></div>
-      </div>
-      <label for="aiQuestion">补充问题（可选）</label>
-      <textarea id="aiQuestion" rows="3" maxlength="4000" placeholder="例如：比较两队最近15场的进攻效率和失误，哪些差异可能延续？"></textarea>
-      <div class="ai-actions"><button id="aiRun" type="button">分析已采集的篮球数据</button><span id="aiStatus" class="status" role="status" aria-live="polite">尚未连接 AI 服务。</span></div>
-      <label for="aiOutput">篮球分析结果</label>
-      <div id="aiOutput" class="ai-output" aria-live="polite">分析结果会显示在这里。</div>
-      <p class="fine-print">分析只使用本页采集到的数据。AI 不会自动获得实时名单或额外数据；缺失值标记为待核验。结果是研究辅助，不是投注建议。提交的数据会经 Cloudflare Worker 发送到 Groq 处理，请勿输入 API 密钥或个人敏感信息。</p>
-    </section>
     <footer>AI SuperSearch Lite · Web Beta · 免费公开数据源可能有速率限制或暂时不可用。</footer>
   </main>
+  <script src="config.js" defer></script>
+  <script src="ai-repair.js" defer></script>
   <script src="app.js" defer></script>
-  <script src="nba-ai.js" defer></script>
 </body>
 </html>
