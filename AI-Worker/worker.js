@@ -32,7 +32,7 @@ function promptFor(task,focus) {
     audit:"任务：进行数据质量审计。检查球队覆盖率、比赛记录数量、缺失字段、重复或异常值线索、来源失败和更新时间；列出哪些分析可做、哪些暂时不能做。",
     pregame:"任务：给出赛前综合研究报告。按数据质量、球队近期状态、对位路径、伤病/轮换、节奏与总分因素、主要不确定性分节。分别讨论胜负/分差因素和总分因素，不给投注建议。"
   };
-  return common + "\\n\\n" + tasks[task];
+  return common + "\n\n" + tasks[task];
 }
 export default {
   async fetch(request,env) {
