@@ -284,7 +284,7 @@
     };
   }
   async function collectTeam(team) {
-    const scheduleUrl = nbaUrl("/teams/" + encodeURIComponent(team.abbreviation) + "/schedule");
+    const scheduleUrl = nbaUrl("/teams/" + encodeURIComponent(team.id || team.abbreviation) + "/schedule");
     const schedule = await nbaJson(scheduleUrl);
     const events = (schedule.events || []).filter((event) => {
       const parts = gameParts(event);
@@ -374,9 +374,11 @@
     const data = await nbaJson(url);
     const rows = [];
     walkInjuries(data, rows, new Set());
+    const selected = new Set(nbaState.teams.filter((team) => nbaState.selectedAbbreviations?.includes(team.abbreviation)).flatMap((team) => [team.name.toLowerCase(), team.abbreviation.toLowerCase()]));
+    const filtered = rows.filter((row) => selected.has(String(row.team || "").toLowerCase()));
     const collectedAt = new Date().toISOString();
-    addAudit("ESPN NBA 伤病报告", url, "联盟伤病记录", rows.length ? "返回 " + rows.length + " 条记录" : "接口成功但未识别到结构化伤病记录；不可据此认定无人伤病", collectedAt);
-    return rows.map((row) => ({...row, collectedAt}));
+    addAudit("ESPN NBA 伤病报告", url, "所选球队伤病记录", "联盟接口返回 " + rows.length + " 条；按所选球队匹配后保留 " + filtered.length + " 条", collectedAt);
+    return filtered.map((row) => ({...row, collectedAt}));
   }
   function renderNba() {
     const node = $("#nbaResults");
@@ -443,6 +445,7 @@
     const selected = [...$("#nbaTeams").selectedOptions].map((option) => option.value).filter(Boolean);
     const custom = $("#customTeam").value.trim();
     const teams = selected.map((abbr) => nbaState.teams.find((team) => team.abbreviation === abbr)).filter(Boolean);
+    nbaState.selectedAbbreviations = selected;
     if (custom) teams.push({abbreviation:custom, name:custom + "（手动输入/自定义球队）", id:"", custom:true});
     if (!teams.length) {
       $("#nbaCollectStatus").textContent = "请先刷新赛程并选择球队，或手动输入一支球队。"; return;
@@ -454,14 +457,13 @@
     const results = await mapLimit(teams, 2, async (team) => {
       if (team.custom) {
         const url = nbaUrl("/teams/" + encodeURIComponent(team.abbreviation) + "/schedule");
-        try {
-          const data = await nbaJson(url);
-          if (!data.events?.length) throw new Error("公开 ESPN NBA 数据源未匹配到该球队");
-          return await collectTeam(team);
-        } catch (error) {
-          addAudit("自定义球队匹配", url, team.name, "未匹配/失败：" + error.message);
-          return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"自定义球队未能匹配到可靠公开赛程；没有生成虚构数据。"}};
-        }
+        const matched = nbaState.teams.find((candidate) => {
+          const value = team.abbreviation.trim().toLowerCase();
+          return candidate.abbreviation.toLowerCase() === value || candidate.name.toLowerCase() === value;
+        });
+        if (matched) return await collectTeam(matched);
+        addAudit("自定义球队匹配", url, team.name, "未匹配：当前免费 ESPN NBA 数据源仅支持已识别的 NBA 球队；非 NBA 球队没有可核验的对应数据源。");
+        return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"未匹配到可核验球队身份；未生成虚构比赛数据。"}};
       }
       try { return await collectTeam(team); }
       catch (error) {
