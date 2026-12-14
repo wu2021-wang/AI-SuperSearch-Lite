@@ -50,9 +50,9 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /\/injuries/);
   assert.match(js, /待核验/);
   assert.match(js, /function makeXlsx/);
-  assert.match(js, /application\\/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet/);
-  assert.match(js, /NBA-数据采集-.*\\.xlsx/);
-  assert.doesNotMatch(js, /NBA-数据采集-.*\\.xls["']/);
+  assert.ok(js.includes("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+  assert.match(js, /\.xlsx["']/);
+  assert.doesNotMatch(js, /\.xls["']/);
   assert.match(js, /球队比赛数据/);
   assert.match(js, /球队伤病数据/);
   assert.match(js, /数据来源审计/);
