@@ -6,7 +6,7 @@ A free-first public-information search, collection, verification, and export pro
 
 **Web Beta implemented:** the browser interface can query Wikipedia and Crossref public APIs in parallel, show source-labeled results, save records locally, and export CSV. Provider failures are reported independently.
 
-This is not yet a universal search engine or a production-ready release. The current Web Beta does not yet crawl arbitrary URLs, perform automated fact verification, synchronize across devices, or collect NBA statistics and injuries.
+This is not yet a universal search engine or a production-ready release. The current Web Beta does not yet crawl arbitrary URLs, perform automated fact verification, or synchronize across devices. The NBA collector now has an initial ESPN public-data integration; browser/API availability and field coverage still require live verification.
 
 ## Product principles
 
@@ -38,7 +38,7 @@ The agreed NBA module is documented in [NBA data template](Docs/NBA-DATA-TEMPLAT
 - A separate injury sheet.
 - Source audit and collection-completeness sheets.
 
-**NBA live collection is not implemented yet.** The app must not present placeholder or stale data as live.
+**NBA Web collection (initial implementation):** the page can query ESPN's public Site API for the Beijing-time next-24-hour schedule, select scheduled NBA teams, request team schedules and game summaries for recent completed games, request the league injury endpoint, and export four Excel-compatible worksheets (game data, injuries, source audit, completeness). The browser labels missing fields as `待核验`, reports request failures, and does not infer unavailable statistics. Manual custom-team input is supported, but a non-NBA team will normally remain unmatched unless ESPN exposes a corresponding schedule. ESPN endpoints are unofficial public interfaces and may change, rate-limit, or fail; no production guarantee is made. The workbook is SpreadsheetML XML saved with an `.xls` extension for Excel compatibility, not a native OOXML `.xlsx` file.
 
 ## Documentation
 
