@@ -3,8 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "description": "Free-first public information search and collection prototype",
+  "type": "module",
   "scripts": {
-    "check": "node --check Web/app.js",
+    "check": "node --check Web/app.js && node --check Web/ai-repair.js && node --check Web/config.js && node --check AI-Worker/worker.js",
     "test": "npm run check && node --test tests/*.test.mjs"
   }
 }
