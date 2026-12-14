@@ -92,3 +92,9 @@ test("manual-team recognition audit is not erased before collection starts", () 
   assert.equal(body.indexOf("nbaState.audit = []", status), -1,
     "Do not clear the audit after manual team recognition has been recorded");
 });
+
+test("NBA results expose detailed source audit rows and failure reasons on screen", () => {
+  assert.match(js, /数据来源审计（' \+ nbaState\.audit\.length/);
+  assert.match(js, /核验状态\/失败原因/);
+  assert.match(js, /const audit = nbaState\.audit\.map/);
+});
