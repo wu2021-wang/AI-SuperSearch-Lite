@@ -39,15 +39,30 @@
       collectedAt: new Date().toISOString()
     };
   }
+  async function requestJson(url, source) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, {
+        headers: {"Accept":"application/json"},
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return await response.json();
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("请求超时（15秒）");
+      throw new Error(error.message || "网络请求失败");
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
   async function searchWikipedia(query) {
     const url = new URL("https://zh.wikipedia.org/w/api.php");
     url.search = new URLSearchParams({
       action:"query", list:"search", srsearch:query, srlimit:"10",
       format:"json", origin:"*"
     });
-    const response = await fetch(url, {headers:{"Accept":"application/json"}});
-    if (!response.ok) throw new Error("Wikipedia HTTP " + response.status);
-    const data = await response.json();
+    const data = await requestJson(url, "Wikipedia");
     return (data.query?.search || []).map((item) => normalize({
       id:"wiki:" + item.pageid,
       title:item.title,
@@ -59,10 +74,8 @@
   async function searchCrossref(query) {
     const url = new URL("https://api.crossref.org/works");
     url.search = new URLSearchParams({query, rows:"10", select:"DOI,title,author,published,URL,type"});
-    const response = await fetch(url, {headers:{"Accept":"application/json"}});
-    if (!response.ok) throw new Error("Crossref HTTP " + response.status);
-    const data = await response.json();
-    return (data.message?.items || []).map((item) => {
+    const data = await requestJson(url, "Crossref");
+    return (data.message?.items || []).filter((item) => item.DOI || item.URL).map((item) => {
       const title = Array.isArray(item.title) ? item.title[0] : "";
       const authors = (item.author || []).slice(0,3).map((a) => [a.given,a.family].filter(Boolean).join(" ")).join(", ");
       const year = item.published?.["date-parts"]?.[0]?.[0] || "";
@@ -70,7 +83,7 @@
         id:"doi:" + (item.DOI || item.URL),
         title,
         snippet:[authors, year, item.type].filter(Boolean).join(" · "),
-        url:item.URL || ("https://doi.org/" + item.DOI),
+        url:item.URL || (item.DOI ? "https://doi.org/" + item.DOI : ""),
         source:"Crossref"
       });
     }).filter((item) => item.title && item.url);
@@ -119,7 +132,7 @@
     const link = document.createElement("a");
     const objectUrl = URL.createObjectURL(blob);
     link.href = objectUrl; link.download = filename; link.click();
-    URL.revokeObjectURL(objectUrl);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
   }
   async function runSearch() {
     const query = queryInput.value.trim();
