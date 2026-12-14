@@ -30,7 +30,21 @@ test("search providers, independent failure handling, save and export paths exis
   assert.match(js, /saveItems/);
 });
 
-test("NBA page clearly labels collection as not yet implemented", () => {
-  assert.match(html, /该模块仍在开发中/);
+test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN data", () => {
+  assert.match(html, /refreshNbaSchedule/);
+  assert.match(html, /collectNba/);
+  assert.match(html, /exportNbaExcel/);
+  assert.match(js, /Asia\/Shanghai/);
+  assert.match(js, /site\.api\.espn\.com/);
+  assert.match(js, /\/scoreboard\?dates=/);
+  assert.match(js, /\/teams\//);
+  assert.match(js, /\/summary\?event=/);
+  assert.match(js, /\/injuries/);
+  assert.match(js, /待核验/);
+  assert.match(js, /excelWorkbook/);
+  assert.match(js, /球队比赛数据/);
+  assert.match(js, /球队伤病数据/);
+  assert.match(js, /数据来源审计/);
+  assert.match(js, /采集完整性/);
   assert.match(nbaDoc, /Asia\/Shanghai|北京时间/);
 });
