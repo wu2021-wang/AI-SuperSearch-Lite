@@ -188,10 +188,26 @@
     return requestJson(url, "ESPN NBA");
   }
   function gameParts(event) {
-    const competition = event.competitions?.[0];
-    const competitors = competition?.competitors || [];
-    if (!competition || competitors.length < 2) return null;
-    return { competition, competitors, status: competition.status?.type || event.status?.type || {} };
+    const competition = event?.competitions?.[0] || event?.competition || null;
+    const competitors = competition?.competitors || event?.competitors || [];
+    if (competitors.length < 2) return null;
+    const status = competition?.status?.type || competition?.status || event?.status?.type || event?.status || {};
+    return { competition: competition || event, competitors, status };
+  }
+  function isCompletedGame(event) {
+    const status = gameParts(event)?.status || {};
+    return status.completed === true || status.state === "post" ||
+      status.name === "STATUS_FINAL" || status.type === "STATUS_FINAL";
+  }
+  function eventList(payload) {
+    if (Array.isArray(payload?.events)) return payload.events;
+    if (Array.isArray(payload?.content?.events)) return payload.content.events;
+    if (Array.isArray(payload?.schedule?.events)) return payload.schedule.events;
+    return [];
+  }
+  function normalizedTeamKey(value) {
+    return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
   function scoreValue(score) {
     if (score && typeof score === "object") return score.displayValue ?? score.value ?? UNKNOWN;
@@ -286,16 +302,27 @@
   async function collectTeam(team) {
     const scheduleUrl = nbaUrl("/teams/" + encodeURIComponent(team.id || team.abbreviation) + "/schedule");
     const schedule = await nbaJson(scheduleUrl);
-    const events = (schedule.events || []).filter((event) => {
-      const parts = gameParts(event);
-      return parts && parts.status.completed === true;
-    }).sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).slice(0,15);
-    const teamInfo = schedule.team || {};
+    const allEvents = eventList(schedule);
+    const events = allEvents.filter((event) => isCompletedGame(event) &&
+      gameParts(event)?.competitors.some((item) =>
+        String(item.team?.id || item.id || "") === String(team.id || "") ||
+        normalizedTeamKey(item.team?.abbreviation) === normalizedTeamKey(team.abbreviation)
+      )).sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).slice(0,15);
+    const teamInfo = schedule.team || schedule.teamInfo || {};
     const teamId = String(teamInfo.id || team.id || "");
+    if (!events.length) {
+      const keys = Object.keys(schedule || {}).join(", ") || "无";
+      throw new Error("球队赛程接口未返回可识别的已完成比赛（events=" + allEvents.length +
+        "；返回字段=" + keys + "；球队ID=" + (teamId || "缺失") + "）。已记录为数据源异常，不按成功处理。");
+    }
     const rows = await mapLimit(events, 4, async (event) => {
       const parts = gameParts(event);
-      const own = parts.competitors.find((item) => String(item.team?.id) === teamId) ||
-        parts.competitors.find((item) => item.team?.abbreviation === team.abbreviation);
+      const own = parts.competitors.find((item) =>
+        String(item.team?.id || item.id || "") === teamId
+      ) || parts.competitors.find((item) =>
+        normalizedTeamKey(item.team?.abbreviation) === normalizedTeamKey(team.abbreviation)
+      );
+      if (!own) throw new Error("比赛 " + event.id + " 中未找到所选球队 " + team.name);
       const opponent = parts.competitors.find((item) => item !== own);
       const summaryUrl = nbaUrl("/summary?event=" + encodeURIComponent(event.id));
       const summary = await nbaJson(summaryUrl);
@@ -334,16 +361,18 @@
     const collected = goodRows.reduce((count,row) =>
       count + ["pointsFor","pointsAgainst","rebounds","assists","fieldGoalPct","threePointPct"]
         .filter((key) => row[key] !== UNKNOWN && row[key] !== null && row[key] !== "").length, 0);
-    const actualExpected = events.length * 6;
+    const note = events.length < 15
+      ? "仅找到 " + events.length + " 场已完成比赛；目标为最近15场，缺少的比赛不补造。"
+      : "已按比赛日期倒序提取最近15场。";
     return {
       rows: goodRows,
       completeness: {
         team: team.name,
-        expectedRecords: actualExpected,
+        expectedRecords: expected,
         collectedRecords: collected,
-        missingRecords: Math.max(0, actualExpected - collected),
-        coverage: actualExpected ? (collected / actualExpected * 100).toFixed(1) + "%" : "0.0%",
-        note: events.length < 15 ? "来源仅返回 " + events.length + " 场已完成比赛；目标为最近15场。" : "最近15场或来源当前可提供的全部已完成比赛"
+        missingRecords: Math.max(0, expected - collected),
+        coverage: (collected / expected * 100).toFixed(1) + "%",
+        note
       }
     };
   }
@@ -469,7 +498,7 @@
       catch (error) {
         addAudit("ESPN 球队赛程", nbaUrl("/teams/" + encodeURIComponent(team.abbreviation) + "/schedule"),
           team.name, "失败：" + error.message);
-        return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"球队数据源请求失败：" + error.message}};
+        return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"球队数据源请求失败，未视为采集成功：" + error.message}};
       }
     });
     for (const result of results) {
@@ -481,8 +510,14 @@
     renderNba();
     $("#exportNbaExcel").disabled = false;
     const failed = nbaState.audit.filter((row) => row.verification.startsWith("失败") || row.verification.startsWith("未匹配"));
-    $("#nbaCollectStatus").textContent = "采集结束：比赛记录 " + nbaState.games.length + " 条，伤病记录 " +
-      nbaState.injuries.length + " 条；来源失败/未匹配审计 " + failed.length + " 条。请查看完整性与审计表。";
+    const failedTeams = nbaState.completeness.filter((row) => row.collectedRecords === 0 || row.note.includes("请求失败") || row.note.includes("未匹配"));
+    const noGames = nbaState.games.length === 0;
+    $("#nbaCollectStatus").textContent = noGames
+      ? "采集未通过：比赛记录为 0 条。伤病记录 " + nbaState.injuries.length +
+        " 条；失败/未匹配审计 " + failed.length + " 条。请查看完整性与审计表，不能将本次结果视为成功。"
+      : "采集结束：比赛记录 " + nbaState.games.length + " 条，伤病记录 " +
+        nbaState.injuries.length + " 条；失败/未匹配审计 " + failed.length +
+        " 条；无比赛数据的球队 " + failedTeams.length + " 支。请查看完整性与审计表。";
     button.disabled = false;
   }
 
