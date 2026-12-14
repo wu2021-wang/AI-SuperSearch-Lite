@@ -35,7 +35,7 @@
       <label for="nbaTeams">未来24小时有比赛的 NBA 球队（可多选）</label>
       <select id="nbaTeams" multiple size="6" aria-describedby="nbaScheduleStatus"></select>
       <div class="custom-team-row">
-        <div><label for="customTeam">手动输入球队（包括非 NBA 球队）</label><input id="customTeam" type="text" placeholder="例如：某支非 NBA 球队"></div>
+        <div><label for="customTeam">手动输入球队（包括非 NBA 球队）</label><input id="customTeam" type="text" placeholder="例如：猛龙VS黄蜂；也可输入非 NBA 球队名称"></div>
         <button id="collectNba" type="button">采集所选球队</button>
       </div>
       <div class="nba-toolbar"><span id="nbaCollectStatus" class="status" role="status" aria-live="polite">采集结果尚未生成。</span><button id="exportNbaExcel" class="secondary" type="button" disabled>导出 WPS/Excel（.xlsx）</button></div>
