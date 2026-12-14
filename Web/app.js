@@ -509,6 +509,12 @@
       row.collectedRecords + '</td><td>' + row.missingRecords + '</td><td>' + row.coverage +
       '</td><td>' + escapeHtml(row.note) + '</td></tr>'
     ).join("");
+    const audit = nbaState.audit.map((row) =>
+      '<tr><td>' + escapeHtml(row.source) + '</td><td><a href="' + escapeHtml(row.url) +
+      '" target="_blank" rel="noopener noreferrer">打开来源</a></td><td>' +
+      escapeHtml(row.collectedAt) + '</td><td>' + escapeHtml(row.field) + '</td><td>' +
+      escapeHtml(row.verification) + '</td></tr>'
+    ).join("");
     node.innerHTML =
       '<h3>最近15场比赛（来源可提供范围内）</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>比赛日期（北京时间）</th><th>对手</th><th>得分</th><th>失分</th><th>篮板</th><th>助攻</th><th>投篮命中率</th><th>三分命中率</th></tr></thead><tbody>' +
       (games || '<tr><td colspan="9">没有可用比赛记录</td></tr>') + '</tbody></table></div>' +
@@ -516,7 +522,9 @@
       (injuries || '<tr><td colspan="5">当前来源未返回可识别的伤病记录；不能据此认定无人伤病。</td></tr>') + '</tbody></table></div>' +
       '<h3>采集完整性</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>应采字段数</th><th>已采字段数</th><th>缺失字段数</th><th>覆盖率</th><th>说明</th></tr></thead><tbody>' +
       (completeness || '<tr><td colspan="6">暂无完整性统计</td></tr>') + '</tbody></table></div>' +
-      '<p class="fine-print">来源审计记录：' + nbaState.audit.length + ' 条。伤病表只保留已匹配所选球队的记录；球队身份不明的伤病记录已隔离并写入审计，不会混入球队数据。</p>';
+      '<h3>数据来源审计（' + nbaState.audit.length + ' 条）</h3><div class="table-wrap"><table><thead><tr><th>来源</th><th>来源链接</th><th>采集时间</th><th>字段/记录</th><th>核验状态/失败原因</th></tr></thead><tbody>' +
+      (audit || '<tr><td colspan="5">暂无审计记录</td></tr>') + '</tbody></table></div>' +
+      '<p class="fine-print">伤病表只保留已匹配所选球队的记录；球队身份不明的伤病记录已隔离并写入审计，不会混入球队数据。</p>';
   }
   function xmlEscape(value) {
     return safeText(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
