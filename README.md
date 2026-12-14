@@ -20,7 +20,7 @@ This is not yet a universal search engine or a production-ready release. The cur
 ## Platforms
 
 - **Web:** responsive browser application in `Web/`.
-- **iOS:** planned SwiftUI client in `iOS/`.
+- **iOS:** initial SwiftUI search/save/CSV-export source prototype in `iOS/Sources/`; an Xcode project, build, and device test are still pending.
 - Current saved searches are local to the browser. No cross-device sync or backend is included yet.
 
 ## Run the Web Beta
