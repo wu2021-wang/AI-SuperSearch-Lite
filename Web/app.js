@@ -178,10 +178,11 @@
     const get = (type) => parts.find((part) => part.type === type)?.value;
     return get("year") + get("month") + get("day");
   };
-  const nextDate = (yyyymmdd) => {
-    const d = new Date(Date.UTC(Number(yyyymmdd.slice(0,4)), Number(yyyymmdd.slice(4,6))-1, Number(yyyymmdd.slice(6,8))+1));
+  const shiftDate = (yyyymmdd, offset) => {
+    const d = new Date(Date.UTC(Number(yyyymmdd.slice(0,4)), Number(yyyymmdd.slice(4,6))-1, Number(yyyymmdd.slice(6,8))+offset));
     return d.toISOString().slice(0,10).replace(/-/g,"");
   };
+  const nextDate = (yyyymmdd) => shiftDate(yyyymmdd, 1);
   const nbaUrl = (path) => NBA_API + path;
   async function nbaJson(url) {
     return requestJson(url, "ESPN NBA");
@@ -203,8 +204,11 @@
     status.textContent = "正在读取 ESPN 赛程，并按北京时间筛选未来24小时…";
     try {
       const today = beijingDate();
+      const yesterday = shiftDate(today, -1);
       const tomorrow = nextDate(today);
-      const urls = [today, tomorrow].map((date) => nbaUrl("/scoreboard?dates=" + date));
+      // Beijing is ahead of US game dates; include the prior US calendar date to avoid missing
+      // late-night local tip-offs that still fall inside the next 24 hours in China.
+      const urls = [yesterday, today, tomorrow].map((date) => nbaUrl("/scoreboard?dates=" + date));
       const responses = await Promise.all(urls.map(nbaJson));
       const events = responses.flatMap((data) => data.events || []);
       const now = Date.now();
