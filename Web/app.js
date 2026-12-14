@@ -376,26 +376,41 @@
       }
     };
   }
-  function walkInjuries(value, output, seen) {
+  function walkInjuries(value, output, seen, inheritedTeam = null, parentKey = "") {
     if (!value || typeof value !== "object") return;
-    if (Array.isArray(value)) { value.forEach((item) => walkInjuries(item, output, seen)); return; }
+    if (Array.isArray(value)) {
+      value.forEach((item) => walkInjuries(item, output, seen, inheritedTeam, parentKey));
+      return;
+    }
+    // ESPN may nest injury entries under a team container; inherit that team's identity.
+    let currentTeam = inheritedTeam;
+    if (value.team && typeof value.team === "object") currentTeam = value.team;
+    else if ((value.abbreviation || value.displayName || value.name) &&
+      (Array.isArray(value.injuries) || Array.isArray(value.athletes) || parentKey === "teams")) {
+      currentTeam = value;
+    }
     const athlete = value.athlete;
     if (athlete?.displayName || athlete?.fullName) {
       const id = String(value.id || athlete.id || athlete.displayName);
       if (!seen.has(id)) {
         seen.add(id);
         output.push({
-          team: value.team?.displayName || value.team?.abbreviation || value.teamName || UNKNOWN,
+          teamId: String(currentTeam?.id || value.teamId || ""),
+          teamAbbreviation: currentTeam?.abbreviation || value.teamAbbreviation || "",
+          team: currentTeam?.displayName || currentTeam?.name || currentTeam?.abbreviation ||
+            value.team?.displayName || value.team?.abbreviation || value.teamName || UNKNOWN,
           player: athlete.displayName || athlete.fullName || UNKNOWN,
-          status: value.status || value.type?.name || value.detail || UNKNOWN,
+          status: value.status?.type?.name || value.status?.name || value.status || value.type?.name || value.detail || UNKNOWN,
           bodyPart: value.location || value.type?.description || UNKNOWN,
-          updatedAt: value.date || value.lastUpdated || UNKNOWN,
+          updatedAt: value.date || value.lastUpdated || value.updatedAt || UNKNOWN,
           sourceUrl: nbaUrl("/injuries")
         });
       }
     }
     for (const [key, child] of Object.entries(value)) {
-      if (key !== "athlete" && child && typeof child === "object") walkInjuries(child, output, seen);
+      if (key === "athlete" || !child || typeof child !== "object") continue;
+      const nextTeam = key === "team" && child && typeof child === "object" ? child : currentTeam;
+      walkInjuries(child, output, seen, nextTeam, key);
     }
   }
   async function collectNbaInjuries() {
@@ -403,11 +418,28 @@
     const data = await nbaJson(url);
     const rows = [];
     walkInjuries(data, rows, new Set());
-    const selected = new Set(nbaState.teams.filter((team) => nbaState.selectedAbbreviations?.includes(team.abbreviation)).flatMap((team) => [team.name.toLowerCase(), team.abbreviation.toLowerCase()]));
-    const filtered = rows.filter((row) => selected.has(String(row.team || "").toLowerCase()));
+    const selectedTeams = nbaState.teams.filter((team) =>
+      nbaState.selectedAbbreviations?.includes(team.abbreviation)
+    );
+    const selectedIds = new Set(selectedTeams.map((team) => String(team.id || "" )).filter(Boolean));
+    const selectedAbbrs = new Set(selectedTeams.map((team) => normalizedTeamKey(team.abbreviation)));
+    const selectedNames = new Set(selectedTeams.map((team) => normalizedTeamKey(team.name)));
+    const matched = rows.filter((row) => {
+      const idMatch = row.teamId && selectedIds.has(String(row.teamId));
+      const abbrMatch = row.teamAbbreviation && selectedAbbrs.has(normalizedTeamKey(row.teamAbbreviation));
+      const nameMatch = row.team && selectedNames.has(normalizedTeamKey(row.team));
+      return Boolean(idMatch || abbrMatch || nameMatch);
+    });
+    const unassigned = rows.filter((row) => !row.team || row.team === UNKNOWN);
+    const otherTeams = rows.length - matched.length - unassigned.length;
     const collectedAt = new Date().toISOString();
-    addAudit("ESPN NBA 伤病报告", url, "所选球队伤病记录", "联盟接口返回 " + rows.length + " 条；按所选球队匹配后保留 " + filtered.length + " 条", collectedAt);
-    return filtered.map((row) => ({...row, collectedAt}));
+    addAudit("ESPN NBA 伤病报告", url, "所选球队伤病记录",
+      "联盟接口识别 " + rows.length + " 条；匹配所选球队 " + matched.length +
+      " 条；其他球队 " + Math.max(0, otherTeams) + " 条；球队身份缺失 " + unassigned.length +
+      " 条。仅导出匹配记录。", collectedAt);
+    if (unassigned.length) addAudit("ESPN NBA 伤病报告", url, "未匹配球队伤病记录",
+      "有 " + unassigned.length + " 条无法确认所属球队，已隔离，不写入球队伤病表。", collectedAt);
+    return matched.map((row) => ({...row, collectedAt}));
   }
   function renderNba() {
     const node = $("#nbaResults");
@@ -436,20 +468,85 @@
       (injuries || '<tr><td colspan="5">当前来源未返回可识别的伤病记录；不能据此认定无人伤病。</td></tr>') + '</tbody></table></div>' +
       '<h3>采集完整性</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>应采字段数</th><th>已采字段数</th><th>缺失字段数</th><th>覆盖率</th><th>说明</th></tr></thead><tbody>' +
       (completeness || '<tr><td colspan="6">暂无完整性统计</td></tr>') + '</tbody></table></div>' +
-      '<p class="fine-print">来源审计记录：' + nbaState.audit.length + ' 条。导出工作簿可查看每项数据的来源链接、抓取时间与核验状态。</p>';
+      '<p class="fine-print">来源审计记录：' + nbaState.audit.length + ' 条。伤病表只保留已匹配所选球队的记录；球队身份不明的伤病记录已隔离并写入审计，不会混入球队数据。</p>';
   }
   function xmlEscape(value) {
     return safeText(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
       .replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   }
-  function excelWorkbook(sheets) {
-    const ns = 'xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"';
-    const worksheet = (name, rows) => '<Worksheet ss:Name="' + xmlEscape(name) + '"><Table>' +
-      rows.map((row) => '<Row>' + row.map((cell) =>
-        '<Cell><Data ss:Type="String">' + xmlEscape(cell) + '</Data></Cell>').join("") + '</Row>').join("") +
-      '</Table></Worksheet>';
-    return '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
-      '<Workbook ' + ns + '>' + sheets.map((sheet) => worksheet(sheet.name, sheet.rows)).join("") + '</Workbook>';
+  function crc32(bytes) {
+    let crc = -1;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+    }
+    return (crc ^ -1) >>> 0;
+  }
+  function zipStore(files) {
+    const encoder = new TextEncoder();
+    const local = [], central = [];
+    let offset = 0;
+    const put16 = (view, at, value) => view.setUint16(at, value, true);
+    const put32 = (view, at, value) => view.setUint32(at, value >>> 0, true);
+    for (const file of files) {
+      const name = encoder.encode(file.name);
+      const data = encoder.encode(file.content);
+      const crc = crc32(data);
+      const localHeader = new Uint8Array(30 + name.length);
+      const lv = new DataView(localHeader.buffer);
+      put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,6,0x0800);
+      put16(lv,8,0); put32(lv,14,crc); put32(lv,18,data.length); put32(lv,22,data.length);
+      put16(lv,26,name.length); put16(lv,28,0); localHeader.set(name,30);
+      local.push(localHeader,data);
+      const centralHeader = new Uint8Array(46 + name.length);
+      const cv = new DataView(centralHeader.buffer);
+      put32(cv,0,0x02014b50); put16(cv,4,20); put16(cv,6,20); put16(cv,8,0x0800);
+      put16(cv,10,0); put32(cv,16,crc); put32(cv,20,data.length); put32(cv,24,data.length);
+      put16(cv,28,name.length); put16(cv,30,0); put16(cv,32,0); put16(cv,34,0);
+      put16(cv,36,0); put32(cv,38,0); put32(cv,42,offset); centralHeader.set(name,46);
+      central.push(centralHeader);
+      offset += localHeader.length + data.length;
+    }
+    const centralSize = central.reduce((sum,part) => sum + part.length,0);
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    put32(ev,0,0x06054b50); put16(ev,8,files.length); put16(ev,10,files.length);
+    put32(ev,12,centralSize); put32(ev,16,offset); put16(ev,20,0);
+    return new Blob([...local,...central,end], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+  function xlsxCell(value) {
+    return '<c t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(value) + '</t></is></c>';
+  }
+  function xlsxSheet(rows) {
+    const body = rows.map((row,index) => '<row r="' + (index + 1) + '">' +
+      row.map((cell,col) => xlsxCell(cell)).join("") + '</row>').join("");
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      body + '</sheetData></worksheet>';
+  }
+  function makeXlsx(sheets) {
+    const files = [
+      {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        sheets.map((_,i) => '<Override PartName="/xl/worksheets/sheet' + (i+1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") +
+        '</Types>'},
+      {name:"_rels/.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+      {name:"xl/workbook.xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets>' + sheets.map((sheet,i) => '<sheet name="' + xmlEscape(sheet.name) + '" sheetId="' + (i+1) + '" r:id="rId' + (i+1) + '"/>').join("") +
+        '</sheets></workbook>'},
+      {name:"xl/_rels/workbook.xml.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((_,i) => '<Relationship Id="rId' + (i+1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i+1) + '.xml"/>').join("") +
+        '</Relationships>'}
+    ];
+    sheets.forEach((sheet,i) => files.push({name:"xl/worksheets/sheet" + (i+1) + ".xml",content:xlsxSheet(sheet.rows)}));
+    return zipStore(files);
   }
   function exportNbaWorkbook() {
     const gameRows = [["球队","比赛日期（北京时间）","对手","得分","失分","篮板","助攻","投篮命中率","三分命中率","来源URL","抓取时间"],
@@ -460,15 +557,14 @@
       ...nbaState.audit.map((r) => [r.source,r.url,r.collectedAt,r.sourceUpdatedAt,r.field,r.verification])];
     const coverageRows = [["球队","应采字段数","已采字段数","缺失字段数","覆盖率","说明"],
       ...nbaState.completeness.map((r) => [r.team,r.expectedRecords,r.collectedRecords,r.missingRecords,r.coverage,r.note])];
-    const xml = excelWorkbook([
+    const blob = makeXlsx([
       {name:"球队比赛数据",rows:gameRows},{name:"球队伤病数据",rows:injuryRows},
       {name:"数据来源审计",rows:auditRows},{name:"采集完整性",rows:coverageRows}
     ]);
-    const blob = new Blob(["\uFEFF",xml], {type:"application/vnd.ms-excel;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = url; link.download = "NBA-数据采集-" + beijingDate() + ".xls"; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    link.href = url; link.download = "NBA-数据采集-" + beijingDate() + ".xlsx"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
   async function runNbaCollection() {
     const selected = [...$("#nbaTeams").selectedOptions].map((option) => option.value).filter(Boolean);
