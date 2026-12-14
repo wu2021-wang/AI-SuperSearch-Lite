@@ -48,6 +48,6 @@ The agreed NBA module is documented in [NBA data template](Docs/NBA-DATA-TEMPLAT
 - [Roadmap](Docs/ROADMAP.md)
 - [Security policy](SECURITY.md)
 
-## License
+## Licensing
 
-See [LICENSE](LICENSE) when added. Provider content remains subject to each source's own terms and licenses.
+No repository-wide license has been selected yet. Provider content remains subject to each source's own terms and licenses.
