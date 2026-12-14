@@ -40,7 +40,7 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /\/teams\//);
   assert.match(js, /encodeURIComponent\(team\.id \|\| team\.abbreviation\)/, "NBA team schedule must use the ESPN team ID when available");
   assert.match(js, /selectedAbbreviations/, "Injury results must be scoped to the teams selected for collection");
-  assert.match(js, /按所选球队匹配后保留/, "League-wide injury feed must not be presented as selected-team results");
+  assert.match(js, /匹配所选球队/, "League-wide injury feed must not be presented as selected-team results");
   assert.match(js, /function isCompletedGame/, "Completed game detection must handle ESPN status variants");
   assert.match(js, /function eventList/, "Schedule parsing must validate supported ESPN event containers");
   assert.match(js, /球队赛程接口未返回可识别的已完成比赛/, "An empty schedule must be audited as a source failure");
