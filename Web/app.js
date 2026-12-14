@@ -209,6 +209,42 @@
     return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
       .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
+  const NBA_MANUAL_ALIASES = {
+    ATL:["老鹰","亚特兰大老鹰","Atlanta Hawks"], BOS:["凯尔特人","波士顿凯尔特人","Boston Celtics"],
+    BKN:["篮网","布鲁克林篮网","Brooklyn Nets"], CHA:["黄蜂","夏洛特黄蜂","Charlotte Hornets"],
+    CHI:["公牛","芝加哥公牛","Chicago Bulls"], CLE:["骑士","克利夫兰骑士","Cleveland Cavaliers"],
+    DAL:["独行侠","小牛","达拉斯独行侠","Dallas Mavericks"], DEN:["掘金","丹佛掘金","Denver Nuggets"],
+    DET:["活塞","底特律活塞","Detroit Pistons"], GSW:["勇士","金州勇士","Golden State Warriors"],
+    HOU:["火箭","休斯敦火箭","Houston Rockets"], IND:["步行者","印第安纳步行者","Indiana Pacers"],
+    LAC:["快船","洛杉矶快船","LA Clippers"], LAL:["湖人","洛杉矶湖人","Los Angeles Lakers"],
+    MEM:["灰熊","孟菲斯灰熊","Memphis Grizzlies"], MIA:["热火","迈阿密热火","Miami Heat"],
+    MIL:["雄鹿","密尔沃基雄鹿","Milwaukee Bucks"], MIN:["森林狼","明尼苏达森林狼","Minnesota Timberwolves"],
+    NOP:["鹈鹕","新奥尔良鹈鹕","New Orleans Pelicans"], NYK:["尼克斯","纽约尼克斯","New York Knicks"],
+    OKC:["雷霆","俄克拉荷马雷霆","Oklahoma City Thunder"], ORL:["魔术","奥兰多魔术","Orlando Magic"],
+    PHI:["76人","七六人","费城76人","Philadelphia 76ers"], PHX:["太阳","菲尼克斯太阳","Phoenix Suns"],
+    POR:["开拓者","波特兰开拓者","Portland Trail Blazers"], SAC:["国王","萨克拉门托国王","Sacramento Kings"],
+    SAS:["马刺","圣安东尼奥马刺","San Antonio Spurs"], TOR:["猛龙","多伦多猛龙","Toronto Raptors"],
+    UTA:["爵士","犹他爵士","Utah Jazz"], WAS:["奇才","华盛顿奇才","Washington Wizards"]
+  };
+  function manualTeamKey(value) {
+    return String(value || "").normalize("NFKC").toLowerCase().replace(/[\s、,，;；@]/g, "");
+  }
+  function splitManualTeamInput(input) {
+    return String(input || "").split(/\s*(?:\bvs\.?\b|\bv\.?\b|对阵|迎战|[@、,，;；])\s*/i)
+      .map((part) => part.trim()).filter(Boolean);
+  }
+  function resolveManualNbaTeam(token) {
+    const key = manualTeamKey(token);
+    for (const [abbreviation, aliases] of Object.entries(NBA_MANUAL_ALIASES)) {
+      if ([abbreviation, ...aliases].some((alias) => manualTeamKey(alias) === key)) {
+        return nbaState.teams.find((team) => team.abbreviation === abbreviation) || null;
+      }
+    }
+    const normalized = normalizedTeamKey(token);
+    return nbaState.teams.find((team) =>
+      normalizedTeamKey(team.abbreviation) === normalized || normalizedTeamKey(team.name) === normalized
+    ) || null;
+  }
   function scoreValue(score) {
     if (score && typeof score === "object") return score.displayValue ?? score.value ?? UNKNOWN;
     return score ?? UNKNOWN;
@@ -418,8 +454,8 @@
     const data = await nbaJson(url);
     const rows = [];
     walkInjuries(data, rows, new Set());
-    const selectedTeams = nbaState.teams.filter((team) =>
-      nbaState.selectedAbbreviations?.includes(team.abbreviation)
+    const selectedTeams = nbaState.selectedAbbreviations.map((abbr) =>
+      nbaState.teams.find((team) => team.abbreviation === abbr) || {abbreviation:abbr, id:""}
     );
     const selectedIds = new Set(selectedTeams.map((team) => String(team.id || "" )).filter(Boolean));
     const selectedAbbrs = new Set(selectedTeams.map((team) => normalizedTeamKey(team.abbreviation)));
@@ -568,10 +604,26 @@
   }
   async function runNbaCollection() {
     const selected = [...$("#nbaTeams").selectedOptions].map((option) => option.value).filter(Boolean);
-    const custom = $("#customTeam").value.trim();
+    const manualInput = $("#customTeam").value.trim();
     const teams = selected.map((abbr) => nbaState.teams.find((team) => team.abbreviation === abbr)).filter(Boolean);
-    nbaState.selectedAbbreviations = selected;
-    if (custom) teams.push({abbreviation:custom, name:custom + "（手动输入/自定义球队）", id:"", custom:true});
+    const selectedAbbreviations = new Set(selected);
+    if (manualInput) {
+      const manualTokens = splitManualTeamInput(manualInput);
+      for (const token of manualTokens) {
+        const matched = resolveManualNbaTeam(token);
+        if (matched) {
+          if (!selectedAbbreviations.has(matched.abbreviation)) {
+            teams.push(matched);
+            selectedAbbreviations.add(matched.abbreviation);
+            addAudit("手动球队识别", "本地 NBA 球队别名表", matched.name,
+              "已将手动输入“" + token + "”识别为 NBA 球队 " + matched.abbreviation + "。");
+          }
+        } else {
+          teams.push({abbreviation:token, name:token + "（手动输入/自定义球队）", id:"", custom:true});
+        }
+      }
+    }
+    nbaState.selectedAbbreviations = [...selectedAbbreviations];
     if (!teams.length) {
       $("#nbaCollectStatus").textContent = "请先刷新赛程并选择球队，或手动输入一支球队。"; return;
     }
