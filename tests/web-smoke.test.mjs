@@ -38,6 +38,9 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /site\.api\.espn\.com/);
   assert.match(js, /\/scoreboard\?dates=/);
   assert.match(js, /\/teams\//);
+  assert.match(js, /encodeURIComponent\(team\.id \|\| team\.abbreviation\)/, "NBA team schedule must use the ESPN team ID when available");
+  assert.match(js, /selectedAbbreviations/, "Injury results must be scoped to the teams selected for collection");
+  assert.match(js, /按所选球队匹配后保留/, "League-wide injury feed must not be presented as selected-team results");
   assert.match(js, /\/summary\?event=/);
   assert.match(js, /\/injuries/);
   assert.match(js, /待核验/);
