@@ -327,20 +327,34 @@
     await Promise.all(runners);
     return output;
   }
+  const GAME_STAT_FIELDS = [
+    "pointsFor","pointsAgainst","rebounds","offensiveRebounds","defensiveRebounds",
+    "assists","steals","blocks","turnovers","fouls","fieldGoalPct","threePointPct","freeThrowPct"
+  ];
   function statLookup(boxTeam) {
     const map = new Map((boxTeam?.statistics || []).map((stat) => [
-      String(stat.name || stat.abbreviation || "").toLowerCase(),
+      String(stat.name || stat.abbreviation || "").toLowerCase().replace(/[^a-z0-9%]/g, ""),
       stat.displayValue ?? stat.value ?? UNKNOWN
     ]));
     const find = (...names) => {
-      for (const name of names) if (map.has(name.toLowerCase())) return map.get(name.toLowerCase());
+      for (const name of names) {
+        const key = name.toLowerCase().replace(/[^a-z0-9%]/g, "");
+        if (map.has(key)) return map.get(key);
+      }
       return UNKNOWN;
     };
     return {
-      rebounds: find("rebounds", "totalRebounds"),
-      assists: find("assists"),
-      fieldGoalPct: find("fieldGoalPct", "fieldGoalPercentage", "fg%"),
-      threePointPct: find("threePointFieldGoalPct", "threePointPct", "threePointFieldGoalPercentage", "3pt%")
+      rebounds: find("rebounds","totalRebounds"),
+      offensiveRebounds: find("offensiveRebounds","offensive rebounds","oreb"),
+      defensiveRebounds: find("defensiveRebounds","defensive rebounds","dreb"),
+      assists: find("assists","ast"),
+      steals: find("steals","stl"),
+      blocks: find("blocks","blk"),
+      turnovers: find("turnovers","totalTurnovers","teamTurnovers","to"),
+      fouls: find("fouls","personalFouls","pf"),
+      fieldGoalPct: find("fieldGoalPct","fieldGoalPercentage","fg%"),
+      threePointPct: find("threePointFieldGoalPct","threePointPct","threePointFieldGoalPercentage","3pt%"),
+      freeThrowPct: find("freeThrowPct","freeThrowPercentage","ft%")
     };
   }
   async function collectTeam(team) {
@@ -385,13 +399,20 @@
         pointsFor: scoreValue(own?.score),
         pointsAgainst: scoreValue(opponent?.score),
         rebounds: stats.rebounds,
+        offensiveRebounds: stats.offensiveRebounds,
+        defensiveRebounds: stats.defensiveRebounds,
         assists: stats.assists,
+        steals: stats.steals,
+        blocks: stats.blocks,
+        turnovers: stats.turnovers,
+        fouls: stats.fouls,
         fieldGoalPct: stats.fieldGoalPct,
         threePointPct: stats.threePointPct,
+        freeThrowPct: stats.freeThrowPct,
         sourceUrl: summaryUrl,
         collectedAt
       };
-      for (const field of ["pointsFor","pointsAgainst","rebounds","assists","fieldGoalPct","threePointPct"]) {
+      for (const field of GAME_STAT_FIELDS) {
         addAudit("ESPN 比赛摘要", summaryUrl, team.name + " / " + field,
           row[field] === UNKNOWN ? "缺失，待核验" : "已从来源提取", collectedAt);
       }
@@ -401,10 +422,11 @@
     for (const failed of rows.filter((row) => row?.error)) {
       addAudit("ESPN 比赛摘要", scheduleUrl, team.name + " 比赛摘要", "失败：" + failed.error.message);
     }
-    const expected = 15 * 6;
+    const expected = 15 * GAME_STAT_FIELDS.length;
     const collected = goodRows.reduce((count,row) =>
-      count + ["pointsFor","pointsAgainst","rebounds","assists","fieldGoalPct","threePointPct"]
-        .filter((key) => row[key] !== UNKNOWN && row[key] !== null && row[key] !== "").length, 0);
+      count + GAME_STAT_FIELDS.filter((key) =>
+        row[key] !== UNKNOWN && row[key] !== null && row[key] !== ""
+      ).length, 0);
     const note = events.length < 15
       ? "仅找到 " + events.length + " 场已完成比赛；目标为最近15场，缺少的比赛不补造。"
       : "已按比赛日期倒序提取最近15场。";
@@ -497,8 +519,12 @@
     const games = nbaState.games.map((row) =>
       '<tr><td>' + escapeHtml(row.team) + '</td><td>' + escapeHtml(row.date) + '</td><td>' + escapeHtml(row.opponent) +
       '</td><td>' + escapeHtml(row.pointsFor) + '</td><td>' + escapeHtml(row.pointsAgainst) + '</td><td>' +
-      escapeHtml(row.rebounds) + '</td><td>' + escapeHtml(row.assists) + '</td><td>' + escapeHtml(row.fieldGoalPct) +
-      '</td><td>' + escapeHtml(row.threePointPct) + '</td></tr>'
+      escapeHtml(row.rebounds) + '</td><td>' + escapeHtml(row.offensiveRebounds) +
+      '</td><td>' + escapeHtml(row.defensiveRebounds) + '</td><td>' + escapeHtml(row.assists) +
+      '</td><td>' + escapeHtml(row.steals) + '</td><td>' + escapeHtml(row.blocks) +
+      '</td><td>' + escapeHtml(row.turnovers) + '</td><td>' + escapeHtml(row.fouls) +
+      '</td><td>' + escapeHtml(row.fieldGoalPct) + '</td><td>' + escapeHtml(row.threePointPct) +
+      '</td><td>' + escapeHtml(row.freeThrowPct) + '</td></tr>'
     ).join("");
     const injuries = nbaState.injuries.map((row) =>
       '<tr><td>' + escapeHtml(row.team) + '</td><td>' + escapeHtml(row.player) + '</td><td>' +
@@ -516,8 +542,8 @@
       escapeHtml(row.verification) + '</td></tr>'
     ).join("");
     node.innerHTML =
-      '<h3>最近15场比赛（来源可提供范围内）</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>比赛日期（北京时间）</th><th>对手</th><th>得分</th><th>失分</th><th>篮板</th><th>助攻</th><th>投篮命中率</th><th>三分命中率</th></tr></thead><tbody>' +
-      (games || '<tr><td colspan="9">没有可用比赛记录</td></tr>') + '</tbody></table></div>' +
+      '<h3>最近15场比赛及扩展统计（每队最多15场）</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>比赛日期（北京时间）</th><th>对手</th><th>得分</th><th>失分</th><th>总篮板</th><th>进攻篮板</th><th>防守篮板</th><th>助攻</th><th>抢断</th><th>盖帽</th><th>失误</th><th>犯规</th><th>投篮命中率</th><th>三分命中率</th><th>罚球命中率</th></tr></thead><tbody>' +
+      (games || '<tr><td colspan="16">没有可用比赛记录</td></tr>') + '</tbody></table></div>' +
       '<h3>公开伤病报告</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>球员</th><th>状态/描述</th><th>部位</th><th>来源更新时间</th></tr></thead><tbody>' +
       (injuries || '<tr><td colspan="5">当前来源未返回可识别的伤病记录；不能据此认定无人伤病。</td></tr>') + '</tbody></table></div>' +
       '<h3>采集完整性</h3><div class="table-wrap"><table><thead><tr><th>球队</th><th>应采字段数</th><th>已采字段数</th><th>缺失字段数</th><th>覆盖率</th><th>说明</th></tr></thead><tbody>' +
@@ -605,8 +631,8 @@
     return zipStore(files);
   }
   function exportNbaWorkbook() {
-    const gameRows = [["球队","比赛日期（北京时间）","对手","得分","失分","篮板","助攻","投篮命中率","三分命中率","来源URL","抓取时间"],
-      ...nbaState.games.map((r) => [r.team,r.date,r.opponent,r.pointsFor,r.pointsAgainst,r.rebounds,r.assists,r.fieldGoalPct,r.threePointPct,r.sourceUrl,r.collectedAt])];
+    const gameRows = [["球队","比赛日期（北京时间）","对手","得分","失分","总篮板","进攻篮板","防守篮板","助攻","抢断","盖帽","失误","犯规","投篮命中率","三分命中率","罚球命中率","来源URL","抓取时间"],
+      ...nbaState.games.map((r) => [r.team,r.date,r.opponent,r.pointsFor,r.pointsAgainst,r.rebounds,r.offensiveRebounds,r.defensiveRebounds,r.assists,r.steals,r.blocks,r.turnovers,r.fouls,r.fieldGoalPct,r.threePointPct,r.freeThrowPct,r.sourceUrl,r.collectedAt])];
     const injuryRows = [["球队","球员","伤病状态/描述","受伤部位","来源更新时间","来源URL","抓取时间"],
       ...nbaState.injuries.map((r) => [r.team,r.player,r.status,r.bodyPart,r.updatedAt,r.sourceUrl,r.collectedAt])];
     const auditRows = [["来源名称","来源URL","采集时间","来源更新时间","字段/记录","核验状态"],
