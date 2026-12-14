@@ -6,6 +6,9 @@ const html = await readFile(new URL("../Web/index.html", import.meta.url), "utf8
 const js = await readFile(new URL("../Web/app.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../Web/style.css", import.meta.url), "utf8");
 const nbaDoc = await readFile(new URL("../Docs/NBA-DATA-TEMPLATE.md", import.meta.url), "utf8");
+const repairJs = await readFile(new URL("../Web/ai-repair.js", import.meta.url), "utf8");
+const configJs = await readFile(new URL("../Web/config.js", import.meta.url), "utf8");
+const workerJs = await readFile(new URL("../AI-Worker/worker.js", import.meta.url), "utf8");
 
 test("Web entry page loads its stylesheet and application script", () => {
   assert.match(html, /href="style\.css"/);
@@ -110,4 +113,28 @@ test("NBA recent-game collection includes expanded team boxscore statistics", ()
   assert.match(js, /进攻篮板/);
   assert.match(js, /防守篮板/);
   assert.match(js, /罚球命中率/);
+});
+
+
+test("AI recovery runs in the background without a separate NBA analysis panel", () => {
+  assert.doesNotMatch(html, /ai-panel|NBA AI ANALYST|aiWorkerUrl|nba-ai\.js/);
+  assert.match(html, /src="config\.js"/);
+  assert.match(html, /src="ai-repair\.js"/);
+  assert.match(html, /src="app\.js"/);
+  assert.match(js, /async function requestJsonOnce/);
+  assert.match(js, /window\.aiRepairDiagnose/);
+  assert.match(js, /error\.retryable/);
+  assert.match(repairJs, /\/api\/repair/);
+  assert.match(configJs, /AI_REPAIR_CONFIG/);
+  assert.doesNotMatch(configJs + js + repairJs, /gsk_[A-Za-z0-9]{12,}/);
+  assert.match(workerJs, /qwen\/qwen3\.8-27b/);
+  assert.match(workerJs, /GROQ_API_KEY/);
+  assert.match(workerJs, /stop_and_report/);
+  assert.match(workerJs, /retry_once/);
+});
+
+test("AI repair can only authorize one retry and cannot rewrite source requests", () => {
+  assert.match(workerJs, /同一个请求最多只允许额外重试一次/);
+  assert.match(workerJs, /decision\.action === "retry_once"/);
+  assert.doesNotMatch(workerJs, /repairCode|newUrl|replacementUrl|eval\(/);
 });
