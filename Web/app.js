@@ -463,7 +463,11 @@
     const rows = [];
     walkInjuries(data, rows, new Set());
     const selectedTeams = nbaState.selectedAbbreviations.map((abbr) =>
-      nbaState.teams.find((team) => team.abbreviation === abbr) || {abbreviation:abbr, id:""}
+      nbaState.teams.find((team) => team.abbreviation === abbr) || {
+        abbreviation:abbr,
+        id:NBA_ESPN_IDS[abbr] || "",
+        name:(NBA_MANUAL_ALIASES[abbr] || []).find((alias) => /^[A-Za-z]/.test(alias)) || abbr
+      }
     );
     const selectedIds = new Set(selectedTeams.map((team) => String(team.id || "" )).filter(Boolean));
     const selectedAbbrs = new Set(selectedTeams.map((team) => normalizedTeamKey(team.abbreviation)));
@@ -639,7 +643,6 @@
     const button = $("#collectNba");
     button.disabled = true;
     $("#nbaCollectStatus").textContent = "正在采集 " + teams.length + " 支球队的近期比赛与伤病数据…";
-    nbaState.games = []; nbaState.injuries = []; nbaState.completeness = []; nbaState.audit = [];
     const results = await mapLimit(teams, 2, async (team) => {
       if (team.custom) {
         const url = nbaUrl("/teams/" + encodeURIComponent(team.abbreviation) + "/schedule");
@@ -653,7 +656,7 @@
       }
       try { return await collectTeam(team); }
       catch (error) {
-        addAudit("ESPN 球队赛程", nbaUrl("/teams/" + encodeURIComponent(team.abbreviation) + "/schedule"),
+        addAudit("ESPN 球队赛程", nbaUrl("/teams/" + encodeURIComponent(team.id || team.abbreviation) + "/schedule"),
           team.name, "失败：" + error.message);
         return {rows:[],completeness:{team:team.name,expectedRecords:90,collectedRecords:0,missingRecords:90,coverage:"0.0%",note:"球队数据源请求失败，未视为采集成功：" + error.message}};
       }
