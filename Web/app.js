@@ -39,7 +39,7 @@
       collectedAt: new Date().toISOString()
     };
   }
-  async function requestJson(url, source) {
+  async function requestJsonOnce(url) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
@@ -47,14 +47,80 @@
         headers: {"Accept":"application/json"},
         signal: controller.signal
       });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return await response.json();
+      if (!response.ok) {
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        error.retryable = [408,425,429,500,502,503,504].includes(response.status);
+        const retryAfter = Number(response.headers.get("Retry-After"));
+        if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfterMs = Math.min(1500, retryAfter * 1000);
+        throw error;
+      }
+      try {
+        return await response.json();
+      } catch (error) {
+        error.retryable = true;
+        error.message = "数据源返回的内容不是有效 JSON：" + (error.message || "解析失败");
+        throw error;
+      }
     } catch (error) {
-      if (error.name === "AbortError") throw new Error("请求超时（15秒）");
-      throw new Error(error.message || "网络请求失败");
+      if (error.name === "AbortError") {
+        const timeout = new Error("请求超时（15秒）");
+        timeout.retryable = true;
+        throw timeout;
+      }
+      if (error instanceof TypeError) {
+        const network = new Error("网络请求失败：" + (error.message || "连接异常"));
+        network.retryable = true;
+        throw network;
+      }
+      throw error;
     } finally {
       clearTimeout(timeoutId);
     }
+  }
+  async function requestJson(url, source) {
+    let lastError = null;
+    // Keep the existing source and parser; retry only transient request failures once.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await requestJsonOnce(url);
+      } catch (error) {
+        lastError = error;
+        if (attempt === 0 && error.retryable) {
+          const waitMs = Math.max(300, Math.min(1500, error.retryAfterMs || 650));
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+        break;
+      }
+    }
+    // Ask Qwen only after deterministic recovery fails. It can authorize one safe retry;
+    // it cannot change the URL, request parameters, source data, or application code.
+    if (typeof window.aiRepairDiagnose === "function") {
+      try {
+        const parsedUrl = new URL(url, window.location.href);
+        const advice = await window.aiRepairDiagnose({
+          provider: String(source || "unknown").slice(0, 40),
+          endpoint: parsedUrl.origin + parsedUrl.pathname,
+          status: Number.isInteger(lastError?.status) ? lastError.status : null,
+          message: String(lastError?.message || "Unknown request error").slice(0, 600),
+          attempts: 2,
+          stage: "data-fetch"
+        });
+        if (advice?.action === "retry_once") {
+          const waitMs = Math.max(0, Math.min(1500, Number(advice.retryAfterMs) || 0));
+          if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+          try {
+            return await requestJsonOnce(url);
+          } catch (retryError) {
+            lastError = retryError;
+          }
+        }
+      } catch {
+        // AI recovery is optional; the original source error remains authoritative.
+      }
+    }
+    throw lastError || new Error("数据源请求失败");
   }
   async function searchWikipedia(query) {
     const url = new URL("https://zh.wikipedia.org/w/api.php");
