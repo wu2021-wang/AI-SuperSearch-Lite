@@ -27,6 +27,13 @@ Collect the most recent 15 completed games, newest first.
 | Assists | Team assists |
 | Field goal % | Source-reported FG% |
 | Three-point % | Source-reported 3P% |
+| Offensive rebounds | Source-reported team offensive rebounds (supplemental) |
+| Defensive rebounds | Source-reported team defensive rebounds (supplemental) |
+| Steals | Source-reported team steals (supplemental) |
+| Blocks | Source-reported team blocks (supplemental) |
+| Turnovers | Source-reported team turnovers (supplemental) |
+| Fouls | Source-reported team fouls (supplemental) |
+| Free-throw % | Source-reported FT% (supplemental) |
 
 ### 2. Team injuries
 Recommended fields: team, player, injury/status, body part (only if reported), source update time, source URL, and verification status.
