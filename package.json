@@ -1,0 +1,9 @@
+{
+  "name": "ai-supersearch-lite",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Free-first public information search and collection prototype",
+  "scripts": {
+    "check": "node --check Web/app.js"
+  }
+}
