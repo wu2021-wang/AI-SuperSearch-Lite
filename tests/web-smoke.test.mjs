@@ -45,6 +45,8 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /function eventList/, "Schedule parsing must validate supported ESPN event containers");
   assert.match(js, /球队赛程接口未返回可识别的已完成比赛/, "An empty schedule must be audited as a source failure");
   assert.match(js, /const expected = 15 \* GAME_STAT_FIELDS\.length/, "Completeness must measure all required and extended stats across 15 games");
+  assert.doesNotMatch(js, /expectedRecords\s*:\s*90|missingRecords\s*:\s*90/, "Failure and custom-team completeness must not retain the legacy 90-field target");
+  assert.match(js, /expectedRecords:15 \* GAME_STAT_FIELDS\.length,collectedRecords:0,missingRecords:15 \* GAME_STAT_FIELDS\.length/, "Failed collection paths must use the same 15-game extended-stat target");
   assert.match(js, /采集未通过：比赛记录为 0 条/, "Zero game rows must never be reported as a successful collection");
   assert.match(js, /\/summary\?event=/);
   assert.match(js, /\/injuries/);
