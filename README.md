@@ -11,7 +11,7 @@ This is not yet a universal search engine or a production-ready release. The cur
 ## Product principles
 
 - Free-first; no paid API is required by the current Web Beta.
-- No built-in LLM inference. The product collects source-linked material for user review or downstream analysis.
+- Optional NBA AI analysis runs through a separate Cloudflare Worker and a Groq-hosted free-tier model; the API key is never stored in browser code.
 - Preserve source URLs and collection timestamps.
 - Missing values remain `Unknown` / `待核验`; never fabricate.
 - Conflicting source values remain visible.
@@ -28,6 +28,12 @@ This is not yet a universal search engine or a production-ready release. The cur
 Because browser security can block some local-file requests, serve the repository through a static HTTP server or deploy the `Web/` directory to a static host. Open `Web/index.html`.
 
 Select Wikipedia and/or Crossref, enter a query, and press Search. Results can be saved on the current device and exported as CSV.
+
+## NBA AI analysis
+
+The optional NBA AI panel reads the currently collected game logs, injury records, completeness metrics, and source audit from the browser session. It supports recent-form analysis, matchup analysis, injury/rotation impact, data-quality audit, and pregame synthesis. The model is instructed not to invent missing values, player availability, probabilities, or sources; it must distinguish evidence from inference and keep market odds out of its analysis inputs. The AI output is research assistance, not a betting recommendation.
+
+Deploy the separate Worker in [AI-Worker/README.md](AI-Worker/README.md), then paste its URL into the NBA AI panel. The browser sends the collected dataset and optional question to Groq through that Worker. Do not send API keys or sensitive personal information.
 
 ## NBA collection specification
 
