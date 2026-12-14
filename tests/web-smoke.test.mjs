@@ -49,10 +49,22 @@ test("NBA collector uses Beijing-time schedule filtering and source-backed ESPN 
   assert.match(js, /\/summary\?event=/);
   assert.match(js, /\/injuries/);
   assert.match(js, /待核验/);
-  assert.match(js, /excelWorkbook/);
+  assert.match(js, /function makeXlsx/);
+  assert.match(js, /application\\/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet/);
+  assert.match(js, /NBA-数据采集-.*\\.xlsx/);
+  assert.doesNotMatch(js, /NBA-数据采集-.*\\.xls["']/);
   assert.match(js, /球队比赛数据/);
   assert.match(js, /球队伤病数据/);
   assert.match(js, /数据来源审计/);
   assert.match(js, /采集完整性/);
   assert.match(nbaDoc, /Asia\/Shanghai|北京时间/);
+});
+
+test("NBA injury rows inherit parent team identity and exclude unassigned records", () => {
+  assert.match(js, /function walkInjuries\(value, output, seen, inheritedTeam = null/);
+  assert.match(js, /const nextTeam = key === "team"/);
+  assert.match(js, /selectedIds/);
+  assert.match(js, /selectedAbbrs/);
+  assert.match(js, /球队身份缺失/);
+  assert.match(js, /仅导出匹配记录/);
 });
