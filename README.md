@@ -11,7 +11,7 @@ This is not yet a universal search engine or a production-ready release. The cur
 ## Product principles
 
 - Free-first; no paid API is required by the current Web Beta.
-- Optional NBA AI analysis runs through a separate Cloudflare Worker and a Groq-hosted free-tier model; the API key is never stored in browser code.
+- Optional background error diagnosis uses a Groq-hosted Qwen model through a small server-side Worker; the API key is never stored in browser code.
 - Preserve source URLs and collection timestamps.
 - Missing values remain `Unknown` / `待核验`; never fabricate.
 - Conflicting source values remain visible.
@@ -29,11 +29,13 @@ Because browser security can block some local-file requests, serve the repositor
 
 Select Wikipedia and/or Crossref, enter a query, and press Search. Results can be saved on the current device and exported as CSV.
 
-## NBA AI analysis
+## Background AI recovery
 
-The optional NBA AI panel reads the currently collected game logs, injury records, completeness metrics, and source audit from the browser session. It supports recent-form analysis, matchup analysis, injury/rotation impact, data-quality audit, and pregame synthesis. The model is instructed not to invent missing values, player availability, probabilities, or sources; it must distinguish evidence from inference and keep market odds out of its analysis inputs. The AI output is research assistance, not a betting recommendation.
+The NBA collector and the original search providers remain the primary application. A background recovery layer first retries transient network errors, timeouts, rate limits, and temporary server failures. Only if the normal retry fails does it send a small, sanitized diagnostic (provider, endpoint path, HTTP status, and error message) to the Qwen model through the Worker.
 
-Deploy the separate Worker in [AI-Worker/README.md](AI-Worker/README.md), then paste its URL into the NBA AI panel. The browser sends the collected dataset and optional question to Groq through that Worker. Do not send API keys or sensitive personal information.
+The model may authorize one additional retry or recommend stopping and reporting the source failure. It cannot invent data, change source URLs, change request parameters, alter application code, or turn a failed request into a successful result. Existing ESPN parsing, Beijing-time schedule filtering, 15-game collection, injury matching, source audit, completeness checks, and Excel export remain the authoritative data path.
+
+The Worker is a background API relay, not another website or a separate basketball product. Deploy it from [AI-Worker/README.md](AI-Worker/README.md), store the Groq API key as the Worker secret GROQ_API_KEY, then set the Worker base URL once in Web/config.js. Never place the API key in GitHub or browser code.
 
 ## NBA collection specification
 
