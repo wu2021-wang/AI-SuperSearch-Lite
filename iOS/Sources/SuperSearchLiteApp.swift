@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct SuperSearchLiteApp: App {
@@ -136,7 +137,7 @@ final class SearchStore: ObservableObject {
 
 struct ContentView: View {
     @StateObject private var store = SearchStore()
-    @State private var shareURL: URL?
+    @State private var shareFile: ExportFile?
 
     var body: some View {
         NavigationStack {
@@ -184,16 +185,21 @@ struct ContentView: View {
                         }
                     }
                     if !store.saved.isEmpty {
-                        Button("导出 CSV") { shareURL = store.exportCSV() }
+                        Button("导出 CSV") { shareFile = store.exportCSV().map { ExportFile(url: $0) } }
                     }
                 }
             }
             .navigationTitle("SuperSearch Lite")
-            .sheet(item: $shareURL) { url in
-                ShareSheet(items: [url])
+            .sheet(item: $shareFile) { file in
+                ShareSheet(items: [file.url])
             }
         }
     }
+}
+
+struct ExportFile: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
 }
 
 struct ShareSheet: UIViewControllerRepresentable {
@@ -204,6 +210,3 @@ struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
-extension URL: @retroactive Identifiable {
-    public var id: String { absoluteString }
-}
