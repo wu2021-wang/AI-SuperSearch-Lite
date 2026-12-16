@@ -1,37 +1,32 @@
 # GSA-1 — Global Search Agent
 
-GSA-1 is a lightweight, rule-driven research agent. It does **not** call an LLM or any external AI model. It plans searches, queries public data providers, normalizes and deduplicates results, scores source metadata, and produces a Chinese-first evidence report.
+GSA-1 is a lightweight, rule-driven research assistant. It does **not** call an LLM or any external AI model.
+
+## Deploy on Cloudflare Pages
+1. Open Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Select repository `wu2021-wang/AI-SuperSearch-Lite`.
+3. Choose branch `gsa-1`.
+4. Set **Root directory** to `GSA-1`.
+5. Leave **Build command** empty / none.
+6. Set **Build output directory** to `.`.
+7. Click **Save and Deploy**.
+
+Cloudflare Pages automatically detects `functions/api/search.js` and `functions/api/health.js`; the search endpoint is served at `/api/search?q=...`. No separate Railway service, model API, or secret is required.
 
 ## Current MVP
-- Python standard library only; no model weights, AI API, database, or paid service required.
 - Providers: Wikipedia, Crossref, OpenAlex, and GDELT (each fails independently).
-- Query expansion using deterministic bilingual/domain dictionaries.
-- URL normalization, title/content fingerprint deduplication, source/date metadata, simple quality signals.
-- Mobile-friendly Chinese web UI and JSON report endpoint.
-- Optional translation adapter via `TRANSLATE_URL` (LibreTranslate-compatible). Without a configured translation service, original foreign-language text is preserved and explicitly marked as not translated. GSA-1 does not pretend dictionary substitutions are reliable translation.
+- Deterministic bilingual query expansion, URL normalization, title deduplication, source/date metadata, and simple quality signals.
+- Mobile-friendly Chinese web interface.
+- Failed provider requests remain visible in provider status.
+- Every result is marked **待核验**; quality signals are not truth probabilities.
+- Foreign-language content is preserved as original text until a translation service is configured. No fake translations.
+- Search results are metadata/snippets, not verified full-page extraction.
 
-## Run locally
+## Original Python version
+The Python standard-library server remains available for local/Docker use:
 ```bash
 python main.py
 ```
-Open http://localhost:8080
-
-## Railway
-Deploy this folder as the service root, using the included Dockerfile. The process listens on Railway's `PORT`.
-
-## Endpoints
-- `GET /` — interface
-- `GET /api/search?q=...` — search and evidence report
-- `GET /health` — health check
 
 ## Guardrails
-- No fabricated sources, quotations, dates, or facts.
-- Failed provider requests remain visible in provider status.
-- Search snippets are not represented as full-page verification.
-- Similar/duplicated results are not counted as independent corroboration.
-- Unknown or unavailable fields stay unknown.
-- Only public provider APIs are queried; no login bypass, paywall bypass, or access-control circumvention.
-- Translation is clearly labelled. An unavailable translator never silently produces fake Chinese text.
-
-## Important limitation
-This is a deterministic research assistant, not a general-purpose language model. It can automate collection and structured synthesis, but cannot match an LLM's open-ended semantic understanding. Provider coverage and rate limits vary.
+No fabricated sources, quotations, dates, or facts. Public provider APIs only; no login bypass, paywall bypass, CAPTCHA bypass, or access-control circumvention. Provider coverage and rate limits vary.
