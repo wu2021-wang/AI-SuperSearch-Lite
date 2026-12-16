@@ -19,6 +19,6 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function render(d){let html='<div class="card"><h2>搜索概况</h2><div class="status">'+d.provider_status.map(p=>'<span class="pill">'+esc(p.provider)+'：'+(p.ok?'完成':'无结果/失败')+' ('+p.count+')</span>').join("")+'</div><p>原始结果 '+d.counts.collected+' 条；去重后 '+d.counts.unique+' 条。</p><p class="muted">扩展关键词：'+d.expanded_queries.map(esc).join(" · ")+'</p></div>';
 html+='<div class="card"><h2>核验说明</h2>'+d.summary.map(x=>'<p class="muted">'+esc(x)+'</p>').join("")+'</div><div class="card"><h2>资料结果</h2>';
 if(!d.results.length)html+='<p class="muted">没有取得结果。可尝试缩短关键词或稍后重试。</p>';
-for(const x of d.results){html+='<article class="result"><h3>'+esc(x.title_zh||x.title)+'</h3><p class="muted">'+esc(x.source)+' · 日期：'+esc(x.published||"未知")+' · 质量线索分：'+x.quality_signal+' · '+esc(x.verification)+'</p><p>'+esc(x.snippet||"没有摘要")+'</p><p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">打开原始来源</a></p></article>'}
+for(const x of d.results){html+='<article class="result"><h3>'+esc(x.title_zh||x.title)+'</h3><p class="muted">'+esc(x.translation_note||'标题可能仍为原文')+'</p><p class="muted">'+esc(x.source)+' · 日期：'+esc(x.published||"未知")+' · 质量线索分：'+x.quality_signal+' · '+esc(x.verification)+'</p><p>'+esc(x.snippet||"没有摘要")+'</p><p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">打开原始来源</a></p></article>'}
 html+='</div>';$("out").innerHTML=html}
 </script></body></html>
