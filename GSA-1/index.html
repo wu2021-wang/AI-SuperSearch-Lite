@@ -14,7 +14,7 @@ main{max-width:900px;margin:auto;padding:28px 16px 60px}.hero{padding:24px 0 18p
 <script>
 const $=id=>document.getElementById(id);
 $("form").addEventListener("submit",async e=>{e.preventDefault();const q=$("q").value.trim();if(!q)return;$("go").disabled=true;$("loading").classList.remove("hidden");$("error").textContent="";$("out").innerHTML="";
-try{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"搜索失败");render(d)}catch(e){$("error").textContent=e.message}catch(e){$("error").textContent="请求失败"}finally{$("go").disabled=false;$("loading").classList.add("hidden")}});
+try{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"搜索失败");render(d)}catch(e){$("error").textContent=e.message||"请求失败"}finally{$("go").disabled=false;$("loading").classList.add("hidden")}});
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function render(d){let html='<div class="card"><h2>搜索概况</h2><div class="status">'+d.provider_status.map(p=>'<span class="pill">'+esc(p.provider)+'：'+(p.ok?'完成':'无结果/失败')+' ('+p.count+')</span>').join("")+'</div><p>原始结果 '+d.counts.collected+' 条；去重后 '+d.counts.unique+' 条。</p><p class="muted">扩展关键词：'+d.expanded_queries.map(esc).join(" · ")+'</p></div>';
 html+='<div class="card"><h2>核验说明</h2>'+d.summary.map(x=>'<p class="muted">'+esc(x)+'</p>').join("")+'</div><div class="card"><h2>资料结果</h2>';
