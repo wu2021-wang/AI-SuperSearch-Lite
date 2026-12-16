@@ -1,0 +1,24 @@
+name: GSA-1 checks
+on:
+  push:
+    branches: [gsa-1]
+    paths:
+      - "GSA-1/**"
+      - ".github/workflows/gsa1-tests.yml"
+  pull_request:
+    branches: [gsa-1]
+    paths:
+      - "GSA-1/**"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GSA-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m py_compile main.py agent.py providers.py
+      - run: python -m unittest -v
